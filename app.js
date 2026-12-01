@@ -32,24 +32,50 @@ function applyState(j){
   venues=(j.venues||[]).map(v=>({...v,votes:{...(v.votes||{})}}));
   loaded=true;unreachable=false;render();
 }
-let pending=0,chain=Promise.resolve();
-function send(body){
+// Changes queue up and go to the Sheet together: one request carries every tap made
+// while the previous request was in flight, so a burst of ticks costs one round trip.
+let queue=[],inflight=false,flushT=null,failed=false;
+const sameCell=(a,b)=>a.op==='avail'&&b.op==='avail'&&a.player===b.player&&a.date===b.date;
+function send(op){
   if(!guard())return;
-  pending++;
-  chain=chain.then(async()=>{
-    try{
-      const r=await fetch(API,{method:'POST',body:JSON.stringify(body)});
-      const j=await r.json();
-      if(!j.ok)throw new Error(j.error||'save failed');
-      if(pending===1)applyState(j);
-    }catch(e){toast("Couldn't save that. Check your signal and try again.");pending===1&&setTimeout(refresh,0);}
-    finally{pending--;}
-  });
+  queue=queue.filter(q=>!sameCell(q,op));
+  queue.push(op);
+  setSync();
+  clearTimeout(flushT);flushT=setTimeout(flush,350);
 }
+async function flush(leaving){
+  clearTimeout(flushT);
+  if(inflight||!queue.length)return;
+  const ops=queue;queue=[];inflight=true;setSync();
+  try{
+    const r=await fetch(API,{method:'POST',body:JSON.stringify({ops}),keepalive:!!leaving});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||'save failed');
+    failed=false;
+    if(!queue.length)applyState(j);
+  }catch(e){
+    failed=true;
+    queue=ops.filter(o=>!queue.some(q=>sameCell(q,o))).concat(queue);
+    flushT=setTimeout(flush,4000);
+  }finally{
+    inflight=false;setSync();
+    if(queue.length&&!failed)flush();
+  }
+}
+function setSync(){
+  const el=$('sync');if(!el)return;
+  if(failed){el.className='sync err';el.textContent='Not saved yet, retrying…';}
+  else if(inflight||queue.length){el.className='sync saving';el.textContent='Saving…';}
+  else if(loaded&&CONFIGURED){el.className='sync';el.textContent='All saved ✓';}
+  else el.textContent='';
+}
+window.addEventListener('beforeunload',e=>{if(inflight||queue.length){flush(true);e.preventDefault();e.returnValue='';}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush(true);});
+window.addEventListener('pagehide',()=>flush(true));
 async function refresh(){
   if(!CONFIGURED){loaded=true;render();return;}
-  if(pending)return;
-  try{const r=await fetch(API);const j=await r.json();if(pending)return;if(j.ok)applyState(j);else throw 0;}
+  if(inflight||queue.length)return;
+  try{const r=await fetch(API);const j=await r.json();if(inflight||queue.length)return;if(j.ok)applyState(j);else throw 0;}
   catch(e){unreachable=true;loaded=true;render();}
 }
 
@@ -141,6 +167,7 @@ function render(){
 
   const pl=$('plist');pl.replaceChildren();
   players.forEach(p=>{const x=h('button',{class:'x',type:'button','aria-label':'Remove '+p.name,onclick:()=>arm(x,'Remove?',()=>{players=players.filter(y=>y.id!==p.id);render();send({op:'removePlayer',id:p.id});})},'×');pl.append(h('span',{},p.name,x));});
+  setSync();
   if(!$('settings').open){$('s-title').value=ev.title||'';$('s-tag').value=ev.tagline||'';$('s-start').value=ev.startMonth||DEFAULT.startMonth;$('s-months').value=String(ev.months||3);}
 }
 function votes(v){return Object.entries(v.votes||{}).filter(([k,on])=>on&&players.some(p=>p.id===k)).map(([k])=>k);}

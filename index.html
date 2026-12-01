@@ -62,6 +62,10 @@ main{padding-block:1.5rem 3rem}
 .panel h2{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.06em;font-weight:700;font-size:1.35rem;margin:0}
 .ph{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
 .hint{color:var(--muted);font-size:.88rem;margin:0}
+.titlerow{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap}
+.sync{font-size:.82rem;font-weight:600;color:var(--in)}
+.sync.saving{color:var(--muted)}
+.sync.err{color:var(--out)}
 .stack{display:flex;flex-direction:column;gap:1.25rem}
 
 /* Who are you */
@@ -179,7 +183,7 @@ details.settings summary{cursor:pointer;font-family:var(--font-display);text-tra
   <div class="grid">
     <section class="panel" aria-labelledby="card-h">
       <div class="ph">
-        <h2 id="card-h">The Card</h2>
+        <div class="titlerow"><h2 id="card-h">The Card</h2><span class="sync" id="sync" aria-live="polite"></span></div>
         <p class="hint">Tap your column: blank → In → Out. Mike's rule: no maybes.</p>
       </div>
       <div class="who" id="who"></div>
@@ -250,6 +254,6 @@ details.settings summary{cursor:pointer;font-family:var(--font-display);text-tra
   </details>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
