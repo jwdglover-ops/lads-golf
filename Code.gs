@@ -2,7 +2,8 @@
 // Paste into Extensions > Apps Script in the "Lads Golf Weekend planner" sheet,
 // then Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
 
-function sheet_(name) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }
+var SHEET_ID = '1EtgRAkGv35rrFFtx6dwA8hpElGVH4L8PyK7p8zP_29Q';
+function sheet_(name) { return SpreadsheetApp.openById(SHEET_ID).getSheetByName(name); }
 function rows_(name) { return sheet_(name).getDataRange().getDisplayValues().slice(1); }
 function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
 function clean_(s, n) {
