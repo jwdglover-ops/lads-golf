@@ -1,6 +1,6 @@
 (function(){
 // Google Apps Script web app URL (the data API in front of the Google Sheet).
-const API = 'PASTE_APPS_SCRIPT_URL_HERE';
+const API = 'https://script.google.com/macros/s/AKfycbwISNLV-rWSqoPsJJw5xcMxPxbXF8bgToHw9ihYwATLWEWGe1nd66FxMOGN0i0ExHGuTQ/exec';
 
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
