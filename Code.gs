@@ -50,7 +50,8 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    apply_(JSON.parse(e.postData.contents));
+    var body = JSON.parse(e.postData.contents);
+    applyAll_(body.ops || [body]);
     SpreadsheetApp.flush();
     var s = state_(); s.ok = true; return json_(s);
   } catch (err) {
@@ -63,6 +64,35 @@ function doPost(e) {
 function setEvent_(key, value) {
   var s = sheet_('Event'), r = rowOf_('Event', 0, key);
   if (r) s.getRange(r, 2).setValue(value); else s.appendRow([key, value]);
+}
+
+// Apply a batch of changes in order. Runs of availability ticks are written in one go.
+function applyAll_(ops) {
+  var run = [];
+  ops.forEach(function (op) {
+    if (op && op.op === 'avail') { run.push(op); return; }
+    if (run.length) { writeAvail_(run); run = []; }
+    apply_(op);
+  });
+  if (run.length) writeAvail_(run);
+}
+
+function writeAvail_(ops) {
+  var s = sheet_('Availability');
+  var last = s.getLastRow();
+  var rows = last > 1 ? s.getRange(2, 1, last - 1, 3).getDisplayValues().filter(function (r) { return r[0]; }) : [];
+  var index = {};
+  rows.forEach(function (r, i) { index[r[0] + '|' + r[1]] = i; });
+  ops.forEach(function (b) {
+    if (!/^[a-z0-9-]{1,40}$/.test(b.player) || !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return;
+    var st = b.status === 'in' || b.status === 'out' ? b.status : '';
+    var k = b.player + '|' + b.date;
+    if (k in index) rows[index[k]][2] = st;
+    else if (st) { index[k] = rows.length; rows.push([b.player, b.date, st]); }
+  });
+  rows = rows.filter(function (r) { return r[2] === 'in' || r[2] === 'out'; });
+  if (last > 1) s.getRange(2, 1, last - 1, 3).clearContent();
+  if (rows.length) s.getRange(2, 1, rows.length, 3).setValues(rows);
 }
 
 function apply_(b) {
